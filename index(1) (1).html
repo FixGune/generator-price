@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Генератор ценников</title>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f4f6;color:#111;font-family:Arial,Helvetica,sans-serif}
+header{height:64px;background:white;border-bottom:1px solid #e5e7eb;padding:0 26px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5}
+.brand{font-size:18px;font-weight:900}.brand span{font-weight:400;color:#777}.muted{font-size:12px;color:#777}
+main{max-width:1500px;margin:auto;padding:24px;display:grid;grid-template-columns:390px minmax(0,1fr);gap:22px;align-items:start}
+.panel,.preview{background:#fff;border:1px solid #e3e5e8;border-radius:15px;padding:21px;box-shadow:0 3px 14px #00000008}
+h2{font-size:17px;margin:0 0 18px}.field{margin-bottom:14px}label{display:block;font-size:12px;font-weight:700;margin-bottom:7px;color:#444}
+input,select{width:100%;height:42px;border:1px solid #d7d9dd;border-radius:8px;padding:0 11px;font-size:14px;background:#fff;color:#111;outline:none}
+input:focus,select:focus{border-color:#555;box-shadow:0 0 0 3px #0000000b}
+.hr{height:1px;background:#e8e9eb;margin:19px 0}.char-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:14px;font-weight:700}
+button{cursor:pointer;border:0;border-radius:8px;font-weight:700}.add{height:32px;padding:0 11px;background:#f0f1f2;border:1px solid #ddd}.char-row{display:grid;grid-template-columns:1fr 1fr 32px;gap:7px;margin-bottom:8px}.char-row input,.char-row select{height:38px;font-size:12px;padding:0 7px}.remove{background:#fff;border:1px solid #ddd;font-size:18px;color:#777}
+.hint,.status{font-size:11px;color:#777;line-height:1.4}.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.btn{height:44px;background:#111;color:#fff;font-size:13px}.btn:disabled{opacity:.35;cursor:not-allowed}.status{margin-top:10px;min-height:15px}
+.preview-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}.preview-head h2{margin:0}.live{font-size:11px;color:#168348;font-weight:700}.live:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#20a35b;margin-right:6px}
+.stage{width:100%;background:#eef0f2;border:1px solid #e2e4e7;border-radius:10px;padding:16px;display:flex;justify-content:center;align-items:center}
+.tag-viewport{width:100%;max-width:900px;aspect-ratio:1.5;position:relative}
+.tag{width:100%;height:100%;aspect-ratio:1.5;background:#fff;color:#050505;container-type:inline-size;display:flex;flex-direction:column;padding:3% 3%;overflow:hidden;font-family:Arial,Helvetica,sans-serif}
+.tag-title{font-weight:900;font-size:6.5cqw;line-height:1.02;letter-spacing:-.18cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:6.7cqw}
+.tag-model{font-size:3.05cqw;line-height:1.15;margin-top:.2cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.model-line{display:inline-block;width:44%;border-bottom:.2cqw solid #111;vertical-align:baseline;height:.8em}
+.rule{height:.2cqw;background:#111;margin:3.2cqw 0 2.4cqw;flex-shrink:0}
+.middle{display:grid;grid-template-columns:44% 56%;gap:1%;flex:1;min-height:0}.middle.no-specs{grid-template-columns:minmax(0,1fr)}
+.specs{display:flex;flex-direction:column;justify-content:space-between;min-height:0;padding-right:2%}
+.spec{display:grid;grid-template-columns:15% 1fr;gap:1.1cqw;align-items:center;flex:1;min-height:0;max-height:24%;overflow:hidden}
+.spec-icon{width:76%;aspect-ratio:1;border:.20cqw solid #111;border-radius:15%;display:flex;align-items:center;justify-content:center;justify-self:center}
+.spec-icon svg{width:68%;height:68%;stroke:#050505;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.spec-label{font-size:2.05cqw;line-height:1.08;margin-bottom:.25cqw;overflow:hidden}.spec-value{font-size:2.5cqw;line-height:1.05;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.price-area{display:flex;align-items:center;justify-content:center;min-width:0}.price-inner{width:100%;text-align:center}
+.price-line{white-space:nowrap;display:flex;align-items:baseline;justify-content:center;gap:.8cqw}
+.price{font-size:15.1cqw;line-height:.95;font-weight:950;letter-spacing:-.075em}
+.currency{font-size:6.1cqw;font-weight:900;letter-spacing:-.05em}
+.price-underline{height:.2cqw;background:#111;margin:4.8% 1% 0}
+.bottom{border-top:.2cqw solid #111;margin-top:2.5cqw;padding-top:1.5cqw;display:flex;justify-content:space-between;align-items:center;min-height:18%;height:18%;flex-shrink:0;gap:2cqw}
+.barcode-area{width:53%;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;min-width:0;overflow:hidden}
+#barcode{display:block;width:100%;height:72%;max-height:72%;min-height:0;overflow:hidden}
+.barcode-number{font-size:1.8cqw;letter-spacing:.27em;text-align:center;width:100%;padding-left:.2em;margin-top:.2cqw}
+.qr-area{width:18%;height:100%;display:flex;align-items:center;justify-content:flex-end;overflow:hidden}
+#qr{width:100%;max-height:100%;aspect-ratio:1;background:#fff;padding:.3cqw;line-height:0;overflow:hidden}#qr img,#qr canvas{width:100%!important;height:100%!important;max-width:100%;max-height:100%;display:block}
+.export-row{display:flex;gap:10px;margin-top:16px;align-items:end}.export-row .field{flex:1;margin:0}.export-row select{height:42px}
+.note{text-align:center;font-size:11px;color:#888;margin-top:10px}
+.backdrop{display:none;position:fixed;inset:0;background:#0008;z-index:10;align-items:center;justify-content:center;padding:16px}
+.modal{width:min(440px,100%);background:#fff;border-radius:14px;padding:22px}.modal h3{margin:0 0 7px}.modal p{font-size:12px;color:#777;margin:0 0 16px}.modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.light{height:40px;padding:0 14px;background:#eee}.dark{height:40px;padding:0 14px;background:#111;color:white}
+.toast{display:none;position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111;color:white;padding:11px 15px;border-radius:8px;font-size:13px;z-index:20}
+@media(max-width:950px){main{grid-template-columns:1fr}.preview{position:static}}
+@media(max-width:550px){header{padding:0 15px}.muted{display:none}main{padding:12px;gap:12px}.panel,.preview{padding:15px}.stage{padding:6px}.actions{grid-template-columns:1fr}.export-row{align-items:stretch}}
+</style>
+</head>
+<body>
+<header><div class="brand">ЦЕННИК <span>/ генератор</span></div><div class="muted">Создание товарных ценников · PNG и PDF</div></header>
+<main>
+<section class="panel">
+<h2>Данные товара</h2>
+<div class="field"><label for="name">Название товара *</label><input id="name" placeholder="Например, Автомагнитола Android"></div>
+<div class="field"><label for="model">Модель</label><input id="model" placeholder="Например, AHD-9866"></div>
+<div class="field"><label for="price">Цена (тенге) *</label><input id="price" type="number" min="0" step="1" placeholder="99990"></div>
+<div class="hr"></div>
+<div class="char-head"><span>Характеристики товара</span><button class="add" id="add">＋ Добавить</button></div>
+<div id="charList"></div><div class="hint">До 4 характеристик. У каждой — собственная иконка.</div>
+<div class="hr"></div>
+<h2>Коды товара</h2>
+<div class="field"><label for="barcodeInput">Значение штрихкода *</label><input id="barcodeInput" inputmode="numeric" placeholder="2010000116159"></div>
+<div class="field"><label for="qrInput">Значение QR-кода *</label><input id="qrInput" placeholder="Артикул, ссылка или другое значение"></div>
+<div class="hint">Введённые значения автоматически преобразуются в штрихкод и QR-код.</div>
+<div class="hr"></div>
+<div class="actions"><button class="btn" id="png" disabled>↓ Экспорт PNG</button><button class="btn" id="pdf" disabled>▤ Экспорт PDF</button></div>
+<div class="status" id="status">Заполните обязательные поля, чтобы включить экспорт.</div>
+</section>
+<section class="preview">
+<div class="preview-head"><h2>Предварительный просмотр</h2><span class="live">В реальном времени</span></div>
+<div class="stage"><div class="tag-viewport"><div class="tag" id="tag">
+<div class="tag-title" id="outName">Название товара</div>
+<div class="tag-model">Модель: <span id="outModel"></span><span class="model-line" id="modelLine"></span></div>
+<div class="rule"></div>
+<div class="middle"><div class="specs" id="specs"><div class="hint">Добавьте характеристики</div></div>
+<div class="price-area"><div class="price-inner"><div class="price-line"><span class="price" id="outPrice">99990</span><span class="currency">₸</span></div><div class="price-underline"></div></div></div></div>
+<div class="bottom"><div class="barcode-area"><svg id="barcode"></svg><div class="barcode-number" id="barcodeNumber">2010000116159</div></div><div class="qr-area"><div id="qr"></div></div></div>
+</div></div></div>
+<div class="export-row"><div class="field"><label for="perPage">Ценников на одном листе A4</label><select id="perPage"><option value="1">1 ценник</option><option value="2">2 ценника</option><option value="4">4 ценника</option><option value="6" selected>6 ценников</option></select></div></div>
+<div class="note">Фиксированный размер каждого ценника: 95 × 63,33 мм. До 6 ценников на одном листе A4.</div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+const types=[
+ ['Диагональ экрана','diagonal'],['Разрешение','screen'],['Оперативная память','chip'],['Встроенная память','database'],['Процессор','cpu'],['Подключение','wifi'],['Операционная система','android'],['Мощность','bolt'],['Ёмкость аккумулятора','battery'],['Гарантия','shield'],['Материал','layers'],['Другое','star']
+];
+const valueOptions={
+ 'Диагональ экрана':['5"','6"','7"','8"','9"','10"','12"','32"','40"','43"','50"','55"','65"'],
+ 'Разрешение':['HD','Full HD','2K','4K','1280 × 800','1920 × 1080','3840 × 2160'],
+ 'Оперативная память':['1 ГБ','2 ГБ','3 ГБ','4 ГБ','6 ГБ','8 ГБ','12 ГБ','16 ГБ'],
+ 'Встроенная память':['8 ГБ','16 ГБ','32 ГБ','64 ГБ','128 ГБ','256 ГБ','512 ГБ','1 ТБ'],
+ 'Процессор':['2 ядра','4 ядра','6 ядер','8 ядер','Quad-Core','Octa-Core'],
+ 'Подключение':['Bluetooth','Wi-Fi','Bluetooth + Wi-Fi','4G LTE','GPS','Bluetooth + Wi-Fi + GPS'],
+ 'Операционная система':['Android','Linux','Windows','Google TV','Smart TV'],
+ 'Мощность':['12 В','24 В','50 Вт','100 Вт','150 Вт','200 Вт'],
+ 'Ёмкость аккумулятора':['2000 мА·ч','3000 мА·ч','4000 мА·ч','5000 мА·ч','6000 мА·ч','10000 мА·ч'],
+ 'Гарантия':['6 месяцев','1 год','2 года','3 года'],
+ 'Материал':['Пластик','Металл','Алюминий','Стекло','Нержавеющая сталь'],
+ 'Другое':[]
+};
+
+const icons={
+diagonal:'<svg viewBox="0 0 48 48"><path d="M9 37 38 8M9 37v-9m0 9h9M38 8h-9m9 0v9"/></svg>',
+screen:'<svg viewBox="0 0 48 48"><rect x="5" y="6" width="38" height="29" rx="2"/><path d="M19 42h10m-5-7v7"/></svg>',
+chip:'<svg viewBox="0 0 48 48"><rect x="12" y="12" width="24" height="24" rx="2"/><path d="M18 18h12v12H18zM17 4v8m7-8v8m7-8v8M17 36v8m7-8v8m7-8v8M4 17h8m-8 7h8m-8 7h8m24-14h8m-8 7h8m-8 7h8"/></svg>',
+database:'<svg viewBox="0 0 48 48"><ellipse cx="24" cy="9" rx="16" ry="6"/><path d="M8 9v10c0 8 32 8 32 0V9M8 19v10c0 8 32 8 32 0V19M8 29v10c0 8 32 8 32 0V29"/></svg>',
+cpu:'<svg viewBox="0 0 48 48"><rect x="12" y="12" width="24" height="24" rx="3"/><path d="M18 4v8m12-8v8M18 36v8m12-8v8M4 18h8m-8 12h8m24-12h8m-8 12h8"/></svg>',
+wifi:'<svg viewBox="0 0 48 48"><path d="M5 17a29 29 0 0 1 38 0M12 25a18 18 0 0 1 24 0M19 33a8 8 0 0 1 10 0M24 40h.01"/></svg>',
+android:'<svg viewBox="0 0 48 48"><path d="M12 19a12 12 0 0 1 24 0v14H12zM17 7l-4-5m18 5 4-5M18 23h.01M30 23h.01M8 21v10m32-10v10M18 34v9m12-9v9"/></svg>',
+bolt:'<svg viewBox="0 0 48 48"><path d="M27 3 9 27h13l-2 18 19-26H25z"/></svg>',
+battery:'<svg viewBox="0 0 48 48"><rect x="5" y="13" width="36" height="24" rx="3"/><path d="M41 20h4v10h-4M11 19v12m7-12v12m7-12v12m7-12v12"/></svg>',
+shield:'<svg viewBox="0 0 48 48"><path d="M24 4 40 10v12c0 11-7 18-16 22C15 40 8 33 8 22V10zM16 24l6 6 11-13"/></svg>',
+layers:'<svg viewBox="0 0 48 48"><path d="m24 5 19 10-19 10L5 15zM5 24l19 10 19-10M5 33l19 10 19-10"/></svg>',
+star:'<svg viewBox="0 0 48 48"><path d="m24 4 6 13 14 2-10 10 2 14-12-7-12 7 2-14L4 19l14-2z"/></svg>'
+};
+let chars=[];
+function renderChars(){
+ $('charList').innerHTML='';
+ chars.forEach((c,i)=>{
+  const row=document.createElement('div');row.className='char-row';
+  const sel=document.createElement('select');
+  types.forEach(([t])=>{let o=document.createElement('option');o.value=t;o.textContent=t;sel.append(o)});
+  sel.value=c.type;
+  const valueWrap=document.createElement('div');
+  const valueSel=document.createElement('select');
+  valueSel.style.width='100%';
+  const manual=document.createElement('input');manual.placeholder='Введи своё значение';manual.style.display='none';manual.style.marginTop='5px';
+  function fillValues(reset){
+    const opts=valueOptions[c.type]||[];
+    valueSel.innerHTML='';
+    const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Выбрать значение';valueSel.append(placeholder);
+    opts.forEach(v=>{let o=document.createElement('option');o.value=v;o.textContent=v;valueSel.append(o)});
+    const custom=document.createElement('option');custom.value='__custom';custom.textContent='Другое — ввести вручную';valueSel.append(custom);
+    const matched=opts.includes(c.value);
+    if(!reset && matched){valueSel.value=c.value;manual.style.display='none'}
+    else if(!reset && c.value && !matched){valueSel.value='__custom';manual.style.display='block';manual.value=c.value}
+    else {valueSel.value='';manual.style.display='none';if(reset)c.value=''}
+  }
+  sel.onchange=()=>{c.type=sel.value;c.value='';fillValues(true);update()};
+  valueSel.onchange=()=>{
+    if(valueSel.value==='__custom'){manual.style.display='block';manual.value='';c.value='';manual.focus()}
+    else{manual.style.display='none';c.value=valueSel.value;update()}
+    update();
+  };
+  manual.oninput=()=>{c.value=manual.value;update()};
+  fillValues(false);
+  valueWrap.append(valueSel,manual);
+  const del=document.createElement('button');del.className='remove';del.textContent='×';del.onclick=()=>{chars.splice(i,1);renderChars();update()};
+  row.append(sel,valueWrap,del);$('charList').append(row);
+ });
+ $('add').disabled=chars.length>=4;$('add').style.opacity=chars.length>=4?'.4':'1';
+}
+function renderSpecs(){
+ const box=$('specs');box.innerHTML='';
+ const middle=box.closest('.middle');
+ const filled=chars.filter(c=>String(c.value||'').trim());
+ middle.classList.toggle('no-specs',filled.length===0);
+ filled.forEach(c=>{
+  const icon=types.find(x=>x[0]===c.type)?.[1]||'star';
+  const spec=document.createElement('div');spec.className='spec';
+  const ico=document.createElement('div');ico.className='spec-icon';ico.innerHTML=icons[icon];
+  const txt=document.createElement('div');const label=document.createElement('div');label.className='spec-label';label.textContent=c.type;
+  const value=document.createElement('div');value.className='spec-value';value.textContent=c.value;txt.append(label,value);spec.append(ico,txt);box.append(spec);
+ });
+}
+function codes(){
+ const b=$('barcodeInput').value.trim(),q=$('qrInput').value.trim();
+ const bottom=document.querySelector('.bottom');
+ const barcodeArea=document.querySelector('.barcode-area'),qrArea=document.querySelector('.qr-area');
+ $('barcodeNumber').textContent=b;$('barcode').innerHTML='';
+ if(b){try{JsBarcode('#barcode',b,{format:'CODE128',displayValue:false,margin:0,lineColor:'#050505',height:58,width:1.5});}catch(e){$('barcode').innerHTML='';}}
+ barcodeArea.style.display=b?'flex':'none';
+ $('barcodeNumber').style.display=b?'block':'none';
+ $('qr').innerHTML='';
+ if(q&&window.QRCode)new QRCode($('qr'),{text:q,width:180,height:180,colorDark:'#050505',colorLight:'#fff',correctLevel:QRCode.CorrectLevel.M});
+ qrArea.style.display=q?'flex':'none';
+ bottom.style.display=(b||q)?'flex':'none';
+ if(b&&!q)barcodeArea.style.width='100%';
+ else if(!b&&q)qrArea.style.width='25%';
+ else{barcodeArea.style.width='53%';qrArea.style.width='18%';}
+}
+function validate(){
+ const name=$('name').value.trim(),price=$('price').value.trim();
+ const good=!!name&&price!==''&&Number.isFinite(Number(price))&&Number(price)>=0;
+ $('png').disabled=!good;$('pdf').disabled=!good;
+ $('status').textContent=good?'Название и цена заполнены. Экспорт доступен; характеристики и коды можно не добавлять.':'Заполните название товара и цену, чтобы включить экспорт.';
+}
+function update(){
+ $('outName').textContent=$('name').value.trim()||'Название товара';
+ $('outModel').textContent=$('model').value.trim();$('modelLine').style.display=$('model').value.trim()?'none':'inline-block';
+ const n=$('price').value.trim();$('outPrice').textContent=n?Number(n).toLocaleString('ru-RU').replace(/\u00a0/g,' '):'99990';
+ renderSpecs();codes();validate();
+}
+['name','model','price','barcodeInput','qrInput'].forEach(id=>$(id).addEventListener('input',update));
+$('add').onclick=()=>{
+ if(chars.length>=4)return;
+ // Сразу добавляем пустую строку: тип и значение можно выбрать позже.
+ chars.push({type:types[0][0],value:''});
+ renderChars();
+ update();
+};
+function toast(msg){$('toast').textContent=msg;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2600)}
+async function renderCanvas(element,scale){return html2canvas(element,{scale,backgroundColor:'#fff',useCORS:true,logging:false});}
+$('png').onclick=async()=>{
+ try{$('status').textContent='Создаём PNG…';const c=await renderCanvas($('tag'),3);const a=document.createElement('a');a.download='ценник.png';a.href=c.toDataURL('image/png');a.click();toast('PNG готов');}
+ catch(e){toast('Не удалось создать PNG')}finally{validate()}
+};
+// Физический размер каждого ценника фиксирован: 95 × 63,33 мм.
+// На A4 landscape помещается до 6 ценников без масштабирования.
+$('pdf').onclick=async()=>{
+ try{
+  $('status').textContent='Формируем PDF…';
+  const count=Number($('perPage').value),{jsPDF}=window.jspdf;
+  const pdf=new jsPDF({orientation:'landscape',unit:'mm',format:'a4',compress:true});
+  const pageW=297,pageH=210,labelW=95,labelH=labelW/1.5,gap=3;
+  let cols=1,rows=1;
+  if(count===2){cols=2;rows=1}
+  if(count===4){cols=2;rows=2}
+  if(count===6){cols=3;rows=2}
+  const totalW=cols*labelW+(cols-1)*gap,totalH=rows*labelH+(rows-1)*gap;
+  const left=(pageW-totalW)/2,top=(pageH-totalH)/2;
+  // Capture the live rendered tag, not a cloned DOM node: QR canvases are preserved.
+  const canvas=await renderCanvas($('tag'),4);
+  const img=canvas.toDataURL('image/png');
+  for(let i=0;i<count;i++){
+   const col=i%cols,row=Math.floor(i/cols);
+   const x=left+col*(labelW+gap),y=top+row*(labelH+gap);
+   pdf.addImage(img,'PNG',x,y,labelW,labelH,undefined,'FAST');
+  }
+  pdf.save('ценники-A4.pdf');toast('PDF готов — QR-код включён, размер сохранён');
+ }catch(e){console.error(e);toast('Ошибка при создании PDF')}finally{validate()}
+};
+renderChars();update();
+</script>
+</body></html>
